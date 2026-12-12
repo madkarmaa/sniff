@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::Path;
 
 use configparser::ini::Ini;
 use prost::Message;
@@ -16,9 +15,6 @@ include!("src/device_properties.rs");
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed=device.properties");
     println!("cargo::rerun-if-changed=build.rs");
-    if Path::new("src/device_properties.bin").exists() {
-        return Ok(());
-    }
     generate_device_properties_bin()
 }
 
