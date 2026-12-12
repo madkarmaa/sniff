@@ -4,7 +4,8 @@ export default {
     branches: ["v3"],
     tagFormat: "android-v${version}",
     plugins: [
-        "./.github/scripts/android-release.mjs",
+        // Unlike the default angular preset, this one reads "type!:" as a breaking change.
+        ["./.github/scripts/android-release.mjs", { preset: "conventionalcommits" }],
         [
             "@semantic-release/git",
             {
