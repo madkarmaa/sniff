@@ -9,17 +9,18 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
+import top.madkarma.sniff.data.ADDITIONAL_FOLDER
 import top.madkarma.sniff.data.ASSET_PACK_FOLDER
 import top.madkarma.sniff.data.DownloadResult
+import top.madkarma.sniff.data.SPLIT_NUMBER_PREFIX
 import top.madkarma.sniff.util.copyWithCancellation
 
 private const val XAPK_VERSION = 2
 private const val BASE_SPLIT_ID = "base"
-private val SPLIT_NUMBER_PREFIX = Regex("^split-\\d+-")
 
 /** A single APK without expansion files or asset packs gains nothing from a bundle. */
 internal fun DownloadResult.canExportXapk(): Boolean =
-    merged || hasExpansionFiles() || assetPackFiles().isNotEmpty()
+    hasSplits || hasExpansionFiles() || assetPackFiles().isNotEmpty()
 
 /** The asset packs that cannot be installed as splits, see [ASSET_PACK_FOLDER]. */
 private fun DownloadResult.assetPackFiles(): List<File> =
@@ -41,15 +42,14 @@ internal object XapkWriter {
     private class Entry(val file: File, val path: String, val splitId: String? = null)
 
     suspend fun write(result: DownloadResult, output: OutputStream) {
-        val apkFolder = File(result.folder, "apks")
-        val base = File(apkFolder, "base.apk")
+        val base = result.originalApk
 
         ApkModule.loadApkFile(base).use { apk ->
             val packageId = apk.packageName
             val manifest = apk.androidManifest
 
             val splits =
-                apkFolder
+                result.apkFolder
                     .listFiles { file -> file.extension == "apk" && file != base }
                     .orEmpty()
                     .sortedBy { it.name }
@@ -61,7 +61,7 @@ internal object XapkWriter {
 
             // Installers copy each expansion file to the path it has in the archive.
             val expansions =
-                File(result.folder, "additional")
+                File(result.folder, ADDITIONAL_FOLDER)
                     .listFiles { file -> file.extension == "obb" }
                     .orEmpty()
                     .sortedBy { it.name }
@@ -76,8 +76,7 @@ internal object XapkWriter {
                     .put("xapk_version", XAPK_VERSION)
                     .put("package_name", packageId)
                     .put("name", result.title)
-                    // An unsigned 32-bit value, as in the API and the cache inventory.
-                    .put("version_code", manifest.versionCode?.toLong()?.and(0xffffffffL))
+                    .put("version_code", manifest.unsignedVersionCode)
                     .put("version_name", manifest.versionName.orEmpty())
                     .put("min_sdk_version", minSdk)
                     .put("target_sdk_version", manifest.targetSdkVersion ?: minSdk)

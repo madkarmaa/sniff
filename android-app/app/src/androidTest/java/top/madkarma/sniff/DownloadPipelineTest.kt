@@ -17,6 +17,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import top.madkarma.sniff.data.AppException
+import top.madkarma.sniff.data.DownloadExporter
+import top.madkarma.sniff.data.ExportFormat
 import top.madkarma.sniff.data.ReleaseChannel
 import top.madkarma.sniff.data.SniffRepository
 import top.madkarma.sniff.data.UiText
@@ -30,27 +32,43 @@ class DownloadPipelineTest : PipelineTestBase() {
     fun standaloneApkPreservesSignatureAndDownloadsAdditionalFiles() = runBlocking {
         val response = standaloneResponse(installedVersion)
         val client = fixtureClient({ response }, AtomicInteger())
+        val shareFolder = File(context.cacheDir, "shared-test")
         val result =
-            SniffRepository(context, client).download(
-                context.packageName,
-                ReleaseChannel.STABLE,
-                resign = true,
-            ) { _, _ ->
+            SniffRepository(context, client).download(context.packageName, ReleaseChannel.STABLE) {
+                _,
+                _ ->
             }
         try {
-            assertFalse(result.merged)
+            assertFalse(result.hasSplits)
             assertFalse(result.cached)
             assertEquals(3, result.fileCount)
-            assertEquals("${context.packageName}_$installedVersion.apk", result.apk.name)
+            // The fixture is this app's own APK.
+            assertEquals(BuildConfig.VERSION_NAME, result.versionName)
+            // An app without splits is never merged, so the download holds no APK of its own.
+            assertEquals(emptyList<String>(), result.folder.list()!!.filter { it.endsWith(".apk") })
+
+            // Re-signing applies to merged APKs only; a standalone APK is shared as the original.
+            val apk =
+                DownloadExporter(context.contentResolver, shareFolder).fileToShare(
+                    result,
+                    ExportFormat.APK,
+                    resign = true,
+                ) { _, _ ->
+                }
+            assertEquals(
+                "${context.packageName}_${BuildConfig.VERSION_NAME}_$installedVersion.apk",
+                apk.name,
+            )
             assertArrayEquals(
                 MessageDigest.getInstance("SHA-256").digest(original),
-                MessageDigest.getInstance("SHA-256").digest(result.apk.readBytes()),
+                MessageDigest.getInstance("SHA-256").digest(apk.readBytes()),
             )
             assertTrue(File(result.folder, "additional/main.1.${context.packageName}.obb").exists())
             assertTrue(File(result.folder, "metadata/base.dm").exists())
-            assertTrue(ApkVerifier.Builder(result.apk).build().verify().isVerified)
+            assertTrue(ApkVerifier.Builder(apk).build().verify().isVerified)
         } finally {
             result.folder.deleteRecursively()
+            shareFolder.deleteRecursively()
         }
     }
 

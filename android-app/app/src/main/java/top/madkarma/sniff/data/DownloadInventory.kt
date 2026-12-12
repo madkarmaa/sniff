@@ -12,9 +12,11 @@ internal const val INVENTORY_FILE = "inventory.json"
  */
 internal data class CachedDownload(
     val versionCode: Long,
-    val resigned: Boolean,
+    /** Missing in inventories written before the version name was kept. */
+    val versionName: String?,
     val files: List<String>,
-    val output: String,
+    /** The APK that older app versions built on download, named after a format no longer used. */
+    val legacyOutput: String?,
     /** The ABIs this download lacks because the server could not fetch them. */
     val failedAbis: List<String>,
     val assetPacks: List<AssetPack>,
@@ -32,9 +34,9 @@ internal fun readCachedDownload(folder: File, plan: DownloadPlan): CachedDownloa
             val failed = json.optJSONArray("failed_abis")
             CachedDownload(
                 versionCode = json.getLong("version_code"),
-                resigned = json.getBoolean("resigned"),
+                versionName = json.optText("version_name"),
                 files = List(files.length()) { files.getString(it) },
-                output = json.getString("output"),
+                legacyOutput = json.optString("output").ifEmpty { null },
                 failedAbis =
                     failed?.let { abis -> List(abis.length()) { abis.getString(it) } }.orEmpty(),
                 // Inventories written before asset pack support have none.
@@ -57,20 +59,22 @@ internal fun readCachedDownload(folder: File, plan: DownloadPlan): CachedDownloa
     }
 }
 
-private fun readAssetPacks(packs: JSONArray?): List<AssetPack> =
-    (0 until (packs?.length() ?: 0)).mapNotNull { index ->
-        val pack = packs?.optJSONObject(index) ?: return@mapNotNull null
+private fun readAssetPacks(packs: JSONArray?): List<AssetPack> {
+    if (packs == null) return emptyList()
+
+    return (0 until packs.length()).mapNotNull { index ->
+        val pack = packs.optJSONObject(index) ?: return@mapNotNull null
         val delivery =
             AssetPackDelivery.fromApiName(pack.optString("delivery")) ?: return@mapNotNull null
         AssetPack(pack.getString("name"), delivery)
     }
+}
 
 internal fun writeInventory(
     plan: DownloadPlan,
     channel: ReleaseChannel,
     folder: File,
-    output: File,
-    resign: Boolean,
+    versionName: String?,
     failedAbis: List<String>,
     assetPacks: List<AssetPack>,
 ) {
@@ -79,11 +83,10 @@ internal fun writeInventory(
         JSONObject()
             .put("package", plan.packageId)
             .put("version_code", plan.versionCode)
+            .put("version_name", versionName ?: JSONObject.NULL)
             .put("channel", channel.apiName)
-            .put("merged", plan.hasSplits)
-            .put("resigned", plan.hasSplits && resign)
+            .put("has_splits", plan.hasSplits)
             .put("files", JSONArray(plan.files.map { it.relativePath }))
-            .put("output", output.name)
             .put("failed_abis", JSONArray(failedAbis))
             .put(
                 "asset_packs",

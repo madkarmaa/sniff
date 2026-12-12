@@ -31,7 +31,7 @@ fun packageIdFromInput(input: String): String {
 
 /**
  * Prepares text shared from another app, such as "Foo on Google Play: https://play.google.com/…",
- * for the package field: the package ID of its first link, or the trimmed text without a link.
+ * for the package field. Returns the package ID of its first link, or the trimmed text without one.
  */
 fun packageInputFromSharedText(text: String): String {
     val link = LINK_PATTERN.find(text)?.value?.trimEnd(*LINK_TRAILING_PUNCTUATION)

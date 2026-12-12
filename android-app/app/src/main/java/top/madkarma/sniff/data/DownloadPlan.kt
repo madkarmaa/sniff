@@ -1,5 +1,19 @@
 package top.madkarma.sniff.data
 
+/** The base and split APKs of a download, which together are the installable app. */
+internal const val APK_FOLDER = "apks"
+
+internal const val BASE_APK_NAME = "base.apk"
+
+/** Expansion (OBB) and other files that are not part of a package install. */
+internal const val ADDITIONAL_FOLDER = "additional"
+
+/** The asset packs that cannot be installed as splits. */
+internal const val ASSET_PACK_FOLDER = "asset_packs"
+
+/** Split files are numbered so they keep the API's order; see [parseDownloadPlan]. */
+internal val SPLIT_NUMBER_PREFIX = Regex("^split-\\d+-")
+
 internal data class DownloadPlan(
     val packageId: String,
     val versionCode: Long,

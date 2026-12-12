@@ -9,6 +9,13 @@ import java.io.File
 private const val NATIVE_LIBRARY_ALIGNMENT = 16 * 1024
 private val SIGNATURE_EXTENSIONS = listOf(".SF", ".RSA", ".DSA", ".EC")
 
+/**
+ * The version code as an unsigned 32-bit value, as the API and the cache inventory give it. The
+ * manifest stores it as a signed integer, so a code above Int.MAX_VALUE reads as negative.
+ */
+internal val AndroidManifestBlock.unsignedVersionCode: Long?
+    get() = versionCode?.toLong()?.and(0xffffffffL)
+
 /** Resource, DEX, and manifest merging follows APKEditor's m command. */
 internal object ApkMerger {
     fun merge(
@@ -41,8 +48,9 @@ internal object ApkMerger {
         bundle.apkModuleList.forEach { module ->
             check(module.packageName == packageId) { "An APK has a different package ID" }
 
-            val actualVersion = module.androidManifest.versionCode?.toLong()?.and(0xffffffffL)
-            check(actualVersion == versionCode) { "An APK has a different version code" }
+            check(module.androidManifest.unsignedVersionCode == versionCode) {
+                "An APK has a different version code"
+            }
         }
     }
 

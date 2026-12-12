@@ -25,6 +25,7 @@ import top.madkarma.sniff.data.API_VERSION
 import top.madkarma.sniff.data.DEFAULT_SERVER_URL
 import top.madkarma.sniff.data.ReleaseChannel
 import top.madkarma.sniff.data.SniffRepository
+import top.madkarma.sniff.data.mergeApk
 
 @RunWith(AndroidJUnit4::class)
 class CapturedApiPipelineTest : PipelineTestBase() {
@@ -74,8 +75,9 @@ class CapturedApiPipelineTest : PipelineTestBase() {
             ) { message, fraction ->
                 println("$message $fraction")
             }
-        assertTrue(result.merged)
-        assertTrue(result.apk.length() > 0)
+        assertTrue(result.hasSplits)
+        val apk = mergeApk(result, resign = false) { _, _ -> }
+        assertTrue(apk.length() > 0)
         val splits = data.getJSONArray("splits").length()
         assertEquals(splits + 1, File(result.folder, "apks").listFiles()!!.size)
         val dex = data.optString("dex_metadata_url")
@@ -88,7 +90,7 @@ class CapturedApiPipelineTest : PipelineTestBase() {
                     .length() > 0,
             )
         ApkModule.loadApkFile(File(result.folder, "apks/base.apk")).use { original ->
-            ApkModule.loadApkFile(result.apk).use { merged ->
+            ApkModule.loadApkFile(apk).use { merged ->
                 val originalSignatures = checkNotNull(original.apkSignatureBlock)
                 val mergedSignatures = checkNotNull(merged.apkSignatureBlock)
                 originalSignatures
@@ -101,7 +103,7 @@ class CapturedApiPipelineTest : PipelineTestBase() {
                     }
             }
         }
-        ZipFile(result.apk).use { zip ->
+        ZipFile(apk).use { zip ->
             assertNotNull(zip.getEntry("AndroidManifest.xml"))
             assertNotNull(zip.getEntry("classes.dex"))
             assertNotNull(zip.getEntry("resources.arsc"))

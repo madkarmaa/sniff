@@ -16,9 +16,9 @@ internal fun parseDownloadPlan(packageId: String, data: JSONObject): DownloadPla
     val files =
         mutableListOf(
             RemoteFile(
-                label = "base.apk",
+                label = BASE_APK_NAME,
                 url = requiredUrl(data, "main_apk_url"),
-                relativePath = "apks/base.apk",
+                relativePath = "$APK_FOLDER/$BASE_APK_NAME",
                 size = data.optSize("main_apk_size"),
                 sha1 = data.optText("main_apk_sha1"),
                 sha256 = data.optText("main_apk_sha256"),
@@ -67,7 +67,7 @@ private fun addSplits(data: JSONObject, files: MutableList<RemoteFile>): Int {
             RemoteFile(
                 label = "$name.apk",
                 url = requiredUrl(split, "download_url"),
-                relativePath = "apks/split-$numberedName-$name.apk",
+                relativePath = "$APK_FOLDER/split-$numberedName-$name.apk",
                 size = split.optSize("size"),
                 sha1 = split.optText("sha1"),
                 sha256 = split.optText("sha256"),
@@ -91,7 +91,7 @@ private fun addAdditionalFiles(data: JSONObject, files: MutableList<RemoteFile>)
             RemoteFile(
                 label = name,
                 url = requiredUrl(file, "download_url"),
-                relativePath = "additional/$name",
+                relativePath = "$ADDITIONAL_FOLDER/$name",
                 size = file.optSize("size"),
                 sha1 = file.optText("sha1"),
                 sha256 = file.optText("sha256"),

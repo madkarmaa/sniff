@@ -1,6 +1,7 @@
 package top.madkarma.sniff.ui
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -19,6 +20,7 @@ import top.madkarma.sniff.data.DownloadResult
 import top.madkarma.sniff.data.DownloadSource
 import top.madkarma.sniff.data.ExportFormat
 import top.madkarma.sniff.data.ReleaseChannel
+import top.madkarma.sniff.data.UiText
 import top.madkarma.sniff.data.packageIdFromInput
 import top.madkarma.sniff.data.parseAssetPackNames
 import top.madkarma.sniff.data.toDownloadError
@@ -48,12 +50,7 @@ class DownloadViewModel(
      * Downloads the app named by [input], either a package ID or a Google Play link, with the
      * on-demand asset packs named in [assetPacks].
      */
-    fun download(
-        input: String,
-        channel: ReleaseChannel,
-        resign: Boolean = false,
-        assetPacks: String = "",
-    ) {
+    fun download(input: String, channel: ReleaseChannel, assetPacks: String = "") {
         if (state.value.busy) return
         mutableState.value = DownloadUiState(busy = true)
 
@@ -61,22 +58,11 @@ class DownloadViewModel(
             try {
                 val packageId = packageIdFromInput(input)
                 val packNames = parseAssetPackNames(assetPacks)
-                val result =
-                    repository.download(packageId, channel, resign, packNames) { message, fraction
-                        ->
-                        mutableState.update { it.copy(message = message, progress = fraction) }
-                    }
+                val result = repository.download(packageId, channel, packNames, ::showProgress)
 
-                mutableState.value =
-                    DownloadUiState(
-                        result = result,
-                        message =
-                            if (result.cached) {
-                                uiText(R.string.status_ready_cached)
-                            } else {
-                                uiText(R.string.status_ready, result.fileCount)
-                            },
-                    )
+                val ready =
+                    if (result.cached) R.string.status_ready_cached else R.string.status_ready
+                mutableState.value = DownloadUiState(result = result, message = uiText(ready))
             } catch (_: CancellationException) {
                 mutableState.value = DownloadUiState(message = uiText(R.string.status_cancelled))
             } catch (error: Exception) {
@@ -90,7 +76,7 @@ class DownloadViewModel(
 
     /** Returns false, and drops the result, when the system cleared its cached files. */
     fun isCached(result: DownloadResult): Boolean {
-        if (result.apk.isFile) return true
+        if (result.filesPresent) return true
 
         mutableState.value =
             DownloadUiState(error = true, message = uiText(R.string.error_cache_removed))
@@ -122,22 +108,54 @@ class DownloadViewModel(
         task = launchWork { installs.install(result) }
     }
 
-    fun export(uri: Uri, result: DownloadResult, format: ExportFormat) {
+    /** Saves [result] to [uri]; an APK is merged first, and re-signed if [resign]. */
+    fun export(uri: Uri, result: DownloadResult, format: ExportFormat, resign: Boolean) {
         if (state.value.busy) return
         mutableState.update {
             it.copy(busy = true, error = false, message = uiText(R.string.status_saving))
         }
 
-        task = viewModelScope.launch {
+        launchExport(R.string.status_save_cancelled) {
+            exporter.save(uri, result, format, resign, ::showProgress)
+            mutableState.update { it.copy(message = uiText(R.string.status_saved)) }
+        }
+    }
+
+    /** Prepares [result] in [format] for the share sheet, see [DownloadUiState.share]. */
+    fun share(result: DownloadResult, format: ExportFormat, resign: Boolean) {
+        if (state.value.busy) return
+        mutableState.update { it.copy(busy = true, error = false, message = null) }
+
+        launchExport(R.string.status_share_cancelled) {
+            val file = exporter.fileToShare(result, format, resign, ::showProgress)
+            mutableState.update { it.copy(message = null, share = ShareRequest(file, format)) }
+        }
+    }
+
+    /** Hides the last message; a message of running work stays. */
+    fun dismissMessage() {
+        mutableState.update { if (it.busy) it else it.copy(message = null, error = false) }
+    }
+
+    fun onShareShown() {
+        mutableState.update { it.copy(share = null) }
+    }
+
+    private fun showProgress(message: UiText, fraction: Float?) {
+        mutableState.update { it.copy(message = message, progress = fraction) }
+    }
+
+    /** Runs a save or share as the current task and reports how it ended. */
+    private fun launchExport(@StringRes cancelledMessage: Int, block: suspend () -> Unit) {
+        task = launchWork {
             try {
-                exporter.save(uri, result, format)
-                mutableState.update { it.copy(message = uiText(R.string.status_saved)) }
+                block()
             } catch (_: CancellationException) {
-                mutableState.update { it.copy(message = uiText(R.string.status_save_cancelled)) }
+                mutableState.update { it.copy(message = uiText(cancelledMessage)) }
             } catch (error: Exception) {
                 mutableState.update { it.copy(error = true, message = error.toSaveError()) }
             } finally {
-                mutableState.update { it.copy(busy = false) }
+                mutableState.update { it.copy(busy = false, progress = null) }
             }
         }
     }

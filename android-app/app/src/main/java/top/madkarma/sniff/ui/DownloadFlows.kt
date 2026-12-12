@@ -89,17 +89,21 @@ internal fun rememberInstallAction(
     }
 }
 
-/** Returns the export action, which lets the user pick where the export is saved. */
+/**
+ * Returns the export action, which lets the user pick where the export is saved. [resign] is read
+ * once the destination is picked.
+ */
 @Composable
 internal fun rememberExportAction(
     model: DownloadViewModel,
     currentResult: () -> DownloadResult?,
+    resign: () -> Boolean,
 ): (DownloadResult, ExportFormat) -> Unit {
     var pendingExport by remember { mutableStateOf<DownloadResult?>(null) }
 
     fun export(uri: Uri?, format: ExportFormat) {
         val result = pendingExport ?: currentResult()
-        if (uri != null && result != null) model.export(uri, result, format)
+        if (uri != null && result != null) model.export(uri, result, format, resign())
     }
 
     val saveApk =

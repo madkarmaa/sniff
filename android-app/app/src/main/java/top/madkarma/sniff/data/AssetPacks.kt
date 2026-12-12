@@ -5,9 +5,6 @@ import com.reandroid.arsc.chunk.xml.ResXmlElement
 import java.io.File
 import top.madkarma.sniff.R
 
-/** The folder of a download that holds the asset packs that cannot be installed as splits. */
-internal const val ASSET_PACK_FOLDER = "asset_packs"
-
 /** The limit of the server, which sends every name to Google Play. */
 private const val MAX_ASSET_PACK_NAMES = 20
 private val ASSET_PACK_NAME = Regex("[A-Za-z0-9_]{1,100}")
@@ -44,7 +41,7 @@ internal fun parseAssetPackNames(input: String): List<String> {
  */
 internal fun installTimeAssetPacks(apkFolder: File): List<AssetPack> =
     apkFolder
-        .listFiles { file -> file.extension == "apk" && file.name != "base.apk" }
+        .listFiles { file -> file.extension == "apk" && file.name != BASE_APK_NAME }
         .orEmpty()
         .sortedBy { it.name }
         .mapNotNull { file ->

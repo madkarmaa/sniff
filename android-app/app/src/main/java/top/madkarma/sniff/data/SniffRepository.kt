@@ -3,7 +3,6 @@ package top.madkarma.sniff.data
 import android.content.Context
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.io.path.moveTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,7 +27,6 @@ class SniffRepository(
     override suspend fun download(
         packageId: String,
         channel: ReleaseChannel,
-        resign: Boolean,
         assetPacks: List<String>,
         onProgress: ProgressListener,
     ): DownloadResult =
@@ -45,68 +43,34 @@ class SniffRepository(
 
             val cached = readCachedDownload(folder, plan)
             if (cached != null) {
-                useCachedDownload(plan, channel, folder, cached, resign, onProgress)
+                useCachedDownload(plan, channel, folder, cached)
             } else {
-                downloadIntoCache(plan, channel, folder, resign, onProgress)
+                downloadIntoCache(plan, channel, folder, onProgress)
             }
         }
 
-    private suspend fun useCachedDownload(
+    private fun useCachedDownload(
         plan: DownloadPlan,
         channel: ReleaseChannel,
         folder: File,
         cached: CachedDownload,
-        resign: Boolean,
-        onProgress: ProgressListener,
     ): DownloadResult {
-        val output = apkFile(plan, folder)
-        val previous = File(folder, cached.output)
-
-        // Older app versions named the APK without its version code.
-        val renamed = previous != output
-        if (renamed && !previous.renameTo(output)) previous.delete()
-
-        val rebuilt = cached.resigned != (plan.hasSplits && resign) || !output.isFile
-        if (rebuilt) {
-            // The cached downloads are intact, so only the output APK is rebuilt.
-            val merged = File(folder, "merged.tmp")
-            try {
-                prepareApk(plan, folder, resign, onProgress, merged)
-                merged.toPath().moveTo(output.toPath(), overwrite = true)
-            } finally {
-                merged.delete()
-            }
+        // Inventories of older app versions lack the version name, so it is read once.
+        val versionName = cached.versionName ?: verifiedVersionName(folder, plan)
+        val outdated = cached.legacyOutput != null || cached.versionName != versionName
+        // Its name does not say whether it was re-signed, so it is merged again when needed.
+        cached.legacyOutput?.let { File(folder, it).delete() }
+        if (outdated) {
+            writeInventory(plan, channel, folder, versionName, cached.failedAbis, cached.assetPacks)
         }
 
-        if (renamed || rebuilt) {
-            writeInventory(
-                plan,
-                channel,
-                folder,
-                output,
-                resign,
-                cached.failedAbis,
-                cached.assetPacks,
-            )
-        }
-
-        return DownloadResult(
-            apk = output,
-            folder = folder,
-            fileCount = cached.files.size,
-            merged = plan.hasSplits,
-            title = plan.title,
-            cached = true,
-            failedAbis = cached.failedAbis,
-            assetPacks = cached.assetPacks,
-        )
+        return downloadResult(plan, folder, cached.copy(versionName = versionName), cached = true)
     }
 
     private suspend fun downloadIntoCache(
         plan: DownloadPlan,
         channel: ReleaseChannel,
         folder: File,
-        resign: Boolean,
         onProgress: ProgressListener,
     ): DownloadResult {
         // The new version is staged separately so a failed update keeps the cached one.
@@ -114,31 +78,51 @@ class SniffRepository(
 
         try {
             downloadFiles(downloader, plan, staging, onProgress)
-
-            val output = prepareApk(plan, staging, resign, onProgress)
-            val assetPacks = installTimeAssetPacks(File(staging, "apks")) + plan.assetPacks
+            val versionName = verifiedVersionName(staging, plan)
+            val assetPacks = installTimeAssetPacks(File(staging, APK_FOLDER)) + plan.assetPacks
 
             currentCoroutineContext().ensureActive()
 
-            writeInventory(plan, channel, staging, output, resign, plan.failedAbis, assetPacks)
+            writeInventory(plan, channel, staging, versionName, plan.failedAbis, assetPacks)
 
             folder.deleteRecursively()
             check(staging.renameTo(folder)) { "Could not update the cached download" }
 
-            return DownloadResult(
-                apk = File(folder, output.name),
-                folder = folder,
-                fileCount = plan.files.size,
-                merged = plan.hasSplits,
-                title = plan.title,
-                failedAbis = plan.failedAbis,
-                assetPacks = assetPacks,
-            )
+            val download =
+                CachedDownload(
+                    versionCode = plan.versionCode,
+                    versionName = versionName,
+                    files = plan.files.map { it.relativePath },
+                    legacyOutput = null,
+                    failedAbis = plan.failedAbis,
+                    assetPacks = assetPacks,
+                )
+            return downloadResult(plan, folder, download)
         } catch (error: Throwable) {
             staging.deleteRecursively()
             throw error
         }
     }
+
+    private fun downloadResult(
+        plan: DownloadPlan,
+        folder: File,
+        download: CachedDownload,
+        cached: Boolean = false,
+    ) =
+        DownloadResult(
+            packageId = plan.packageId,
+            versionCode = plan.versionCode,
+            versionName = download.versionName,
+            folder = folder,
+            fileCount = download.files.size,
+            size = download.files.sumOf { File(folder, it).length() },
+            hasSplits = plan.hasSplits,
+            title = plan.title,
+            cached = cached,
+            failedAbis = download.failedAbis,
+            assetPacks = download.assetPacks,
+        )
 
     /** Staging folders and folders from older app versions are never valid package IDs. */
     private fun removeIncompleteFolders() {

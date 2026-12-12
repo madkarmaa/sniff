@@ -82,12 +82,20 @@ class XapkExportTest : PipelineTestBase() {
         val folder = File(context.cacheDir, "xapk-single-test")
         try {
             File(folder, "apks").mkdirs()
-            val apk = File(folder, "single.apk").apply { writeText("fixture") }
+            File(folder, "apks/base.apk").writeText("fixture")
             val single =
-                DownloadResult(apk, folder, fileCount = 1, merged = false, title = "Single")
+                DownloadResult(
+                    packageId = "com.example.single",
+                    versionCode = 1,
+                    folder = folder,
+                    fileCount = 1,
+                    size = 7,
+                    hasSplits = false,
+                    title = "Single",
+                )
 
             assertFalse(single.canExportXapk())
-            assertTrue(single.copy(merged = true).canExportXapk())
+            assertTrue(single.copy(hasSplits = true).canExportXapk())
         } finally {
             folder.deleteRecursively()
         }

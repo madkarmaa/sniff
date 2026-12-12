@@ -5,14 +5,12 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
-import top.madkarma.sniff.data.DownloadResult
-import top.madkarma.sniff.data.ExportFormat
 
-internal fun shareApk(context: Context, result: DownloadResult, title: String) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", result.apk)
+internal fun shareFile(context: Context, request: ShareRequest, title: String) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", request.file)
     val intent =
         Intent(Intent.ACTION_SEND)
-            .setType(ExportFormat.APK.mimeType)
+            .setType(request.format.mimeType)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(intent, title))

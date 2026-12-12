@@ -2,4 +2,7 @@
     <cache-path
         name="downloads"
         path="downloads/" />
+    <cache-path
+        name="shared"
+        path="shared/" />
 </paths>

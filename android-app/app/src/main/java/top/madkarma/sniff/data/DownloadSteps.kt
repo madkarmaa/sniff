@@ -6,10 +6,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import top.madkarma.sniff.R
 import top.madkarma.sniff.apk.ApkMerger
+import top.madkarma.sniff.apk.unsignedVersionCode
 import top.madkarma.sniff.util.formatBytes
-
-internal fun apkFile(plan: DownloadPlan, folder: File): File =
-    File(folder, "${plan.packageId}_${plan.versionCode}.apk")
 
 internal suspend fun downloadFiles(
     downloader: FileDownloader,
@@ -60,33 +58,49 @@ internal suspend fun downloadFiles(
     }
 }
 
-internal suspend fun prepareApk(
-    plan: DownloadPlan,
-    folder: File,
+/**
+ * Returns the splits of [result] merged into one APK, signed with the device key if [resign]. It is
+ * merged on first use and kept with the download.
+ */
+internal suspend fun mergeApk(
+    result: DownloadResult,
     resign: Boolean,
     onProgress: ProgressListener,
-    output: File = apkFile(plan, folder),
 ): File {
+    check(result.hasSplits) { "Only an app with splits is merged" }
+
+    val output = result.mergedApkFile(resign)
+    if (output.isFile) return output
+
     currentCoroutineContext().ensureActive()
 
-    if (plan.hasSplits) {
-        val message = if (resign) R.string.progress_merging_signing else R.string.progress_merging
-        onProgress(uiText(message, plan.splitCount + 1), null)
-        ApkMerger.merge(File(folder, "apks"), output, plan.packageId, plan.versionCode, resign)
-    } else {
-        copyOriginalApk(File(folder, "apks/base.apk"), output, plan)
+    val message = if (resign) R.string.progress_merging_signing else R.string.progress_merging
+    val count = result.apkFolder.list { _, name -> name.endsWith(".apk") }?.size ?: 0
+    onProgress(uiText(message, count), null)
+
+    // Merged under another name, so an interrupted merge is never taken for a finished one.
+    val partial = File(result.folder, "${output.name}.tmp")
+    try {
+        ApkMerger.merge(result.apkFolder, partial, result.packageId, result.versionCode, resign)
+        check(partial.renameTo(output)) { "Could not store the merged APK" }
+    } finally {
+        partial.delete()
     }
 
     return output
 }
 
-private fun copyOriginalApk(input: File, output: File, plan: DownloadPlan) {
-    ApkModule.loadApkFile(input).use { apk ->
-        val version = apk.androidManifest.versionCode?.toLong()?.and(0xffffffffL)
-        check(apk.packageName == plan.packageId && version == plan.versionCode) {
+/**
+ * Checks that the base APK is the app and version that was asked for, and returns its version name,
+ * which Google Play's details only give mixed with other text.
+ */
+internal fun verifiedVersionName(folder: File, plan: DownloadPlan): String? =
+    ApkModule.loadApkFile(File(folder, "$APK_FOLDER/$BASE_APK_NAME")).use { apk ->
+        val manifest = apk.androidManifest
+        check(
+            apk.packageName == plan.packageId && manifest.unsignedVersionCode == plan.versionCode,
+        ) {
             "Downloaded APK does not match the package/version"
         }
+        manifest.versionName?.takeIf { it.isNotBlank() }
     }
-
-    input.copyTo(output)
-}

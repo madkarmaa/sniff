@@ -37,19 +37,20 @@ class InteractiveUiTest {
         val inventory = JSONObject(File(folder, "inventory.json").readText())
         val result =
             DownloadResult(
-                File(folder, inventory.getString("output")),
-                folder,
-                inventory.getJSONArray("files").length(),
-                inventory.getBoolean("merged"),
-                inventory.getString("package"),
+                packageId = inventory.getString("package"),
+                versionCode = inventory.getLong("version_code"),
+                folder = folder,
+                fileCount = inventory.getJSONArray("files").length(),
+                size = folder.walkTopDown().filter { it.isFile }.sumOf { it.length() },
+                hasSplits = inventory.getBoolean("has_splits"),
+                title = inventory.getString("package"),
             )
-        assertTrue(result.apk.isFile)
+        assertTrue(result.filesPresent)
         val fake =
             object : DownloadSource {
                 override suspend fun download(
                     packageId: String,
                     channel: ReleaseChannel,
-                    resign: Boolean,
                     assetPacks: List<String>,
                     onProgress: ProgressListener,
                 ) = result
@@ -57,7 +58,7 @@ class InteractiveUiTest {
         val model =
             DownloadViewModel(
                 fake,
-                DownloadExporter(context.contentResolver),
+                DownloadExporter(context.contentResolver, File(context.cacheDir, "shared")),
                 SplitInstaller(context),
             )
         val ready = File(context.filesDir, "ui-test-ready")
@@ -74,7 +75,7 @@ class InteractiveUiTest {
                 }
                 val deadline = System.nanoTime() + 300_000_000_000L
                 while (!finished.exists() && System.nanoTime() < deadline) {
-                    if (model.state.value.result != null) ready.writeText(result.apk.name)
+                    if (model.state.value.result != null) ready.writeText(result.baseName)
                     Thread.sleep(250)
                 }
                 assertTrue(

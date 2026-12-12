@@ -28,7 +28,7 @@ class DownloadCacheTest : PipelineTestBase() {
             val second = repository.download(context.packageName, ReleaseChannel.STABLE) { _, _ -> }
             assertTrue(second.cached)
             assertEquals(3, downloads.get())
-            assertEquals(first.apk, second.apk)
+            assertEquals(first.folder, second.folder)
             assertEquals(first.fileCount, second.fileCount)
         } finally {
             first.folder.deleteRecursively()
@@ -36,27 +36,35 @@ class DownloadCacheTest : PipelineTestBase() {
     }
 
     @Test
-    fun cacheWithUnversionedApkNameIsRenamedWithoutDownloading() = runBlocking {
+    fun cacheWithApkBuiltOnDownloadDropsItWithoutDownloading() = runBlocking {
         val response = standaloneResponse(installedVersion)
         val downloads = AtomicInteger()
         val repository = SniffRepository(context, fixtureClient({ response }, downloads))
         val first = repository.download(context.packageName, ReleaseChannel.STABLE) { _, _ -> }
         try {
-            // Recreate the layout written by app versions that named the APK by package only.
+            // Recreate the layout of app versions that built the APK on download and did not
+            // keep the version name.
             val legacy = File(first.folder, "${context.packageName}.apk")
-            assertTrue(first.apk.renameTo(legacy))
+            File(first.folder, "apks/base.apk").copyTo(legacy)
             val inventory = File(first.folder, "inventory.json")
             inventory.writeText(
-                JSONObject(inventory.readText()).put("output", legacy.name).toString(),
+                JSONObject(inventory.readText())
+                    .put("output", legacy.name)
+                    .apply { remove("version_name") }
+                    .toString(),
             )
 
             val second = repository.download(context.packageName, ReleaseChannel.STABLE) { _, _ -> }
             assertTrue(second.cached)
             assertEquals(3, downloads.get())
-            assertEquals(first.apk, second.apk)
             assertFalse(legacy.exists())
-            assertArrayEquals(original, second.apk.readBytes())
-            assertEquals(second.apk.name, JSONObject(inventory.readText()).getString("output"))
+            assertFalse(JSONObject(inventory.readText()).has("output"))
+            assertEquals(BuildConfig.VERSION_NAME, second.versionName)
+            assertEquals(
+                BuildConfig.VERSION_NAME,
+                JSONObject(inventory.readText()).getString("version_name"),
+            )
+            assertArrayEquals(original, second.originalApk.readBytes())
         } finally {
             first.folder.deleteRecursively()
         }
@@ -83,13 +91,13 @@ class DownloadCacheTest : PipelineTestBase() {
                     it.startsWith("${context.packageName}-")
                 }
             assertEquals(emptyList<String>(), leftovers)
-            assertTrue(cached.apk.isFile)
+            assertTrue(cached.filesPresent)
 
             response = standaloneResponse(installedVersion)
             val reused = repository.download(context.packageName, ReleaseChannel.STABLE) { _, _ -> }
             assertTrue(reused.cached)
             assertEquals(6, downloads.get())
-            assertArrayEquals(original, reused.apk.readBytes())
+            assertArrayEquals(original, reused.originalApk.readBytes())
         } finally {
             cached.folder.deleteRecursively()
         }

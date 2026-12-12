@@ -12,15 +12,16 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.madkarma.sniff.R
+import top.madkarma.sniff.data.ADDITIONAL_FOLDER
 import top.madkarma.sniff.data.AppException
+import top.madkarma.sniff.data.BASE_APK_NAME
 import top.madkarma.sniff.data.DownloadResult
+import top.madkarma.sniff.data.SPLIT_NUMBER_PREFIX
 import top.madkarma.sniff.data.uiText
 import top.madkarma.sniff.util.copyWithCancellation
 
-private const val BASE_APK = "base.apk"
 private val KNOWN_ABIS =
     setOf("arm64_v8a", "armeabi_v7a", "armeabi", "x86", "x86_64", "mips", "mips64", "riscv64")
-private val SPLIT_NUMBER_PREFIX = Regex("^split-\\d+-")
 private val ABI_SPLIT = Regex("(?:^|[._])config\\.([A-Za-z0-9_-]+)$")
 
 private fun String.normalizedAbi(): String = lowercase().replace('-', '_')
@@ -33,9 +34,10 @@ private fun splitAbi(fileName: String, knownAbis: Set<String>): String? {
 }
 
 /**
- * Picks the APK files to install from the file names of a download: everything except the native
- * library splits of ABIs other than the best one. The best ABI is the first of [supportedAbis] (in
- * the preference order of Build.SUPPORTED_ABIS) that has a split; without one, all ABI splits go.
+ * Picks the APK files to install from the file names of a download. It takes every file except the
+ * native library splits of ABIs other than the best one. The best ABI is the first of
+ * [supportedAbis] (in the preference order of Build.SUPPORTED_ABIS) that has a split; without one,
+ * all ABI splits go.
  */
 internal fun selectInstallFiles(
     fileNames: List<String>,
@@ -50,7 +52,7 @@ internal fun selectInstallFiles(
 
 /** Expansion files are not part of a package install; the user has to copy them. */
 internal fun DownloadResult.hasExpansionFiles(): Boolean =
-    File(folder, "additional").listFiles()?.any { it.extension == "obb" } == true
+    File(folder, ADDITIONAL_FOLDER).listFiles()?.any { it.extension == "obb" } == true
 
 /**
  * Installs the original, developer-signed base and split APKs of a download with a PackageInstaller
@@ -96,9 +98,9 @@ class SplitInstaller(
         }
 
     private fun installFiles(result: DownloadResult): List<File> {
-        val folder = File(result.folder, "apks")
+        val folder = result.apkFolder
         val names = (folder.list() ?: emptyArray()).filter { it.endsWith(".apk") }.sorted()
-        if (BASE_APK !in names) throw AppException(uiText(R.string.error_cache_removed))
+        if (BASE_APK_NAME !in names) throw AppException(uiText(R.string.error_cache_removed))
 
         return selectInstallFiles(names, Build.SUPPORTED_ABIS.toList()).map { File(folder, it) }
     }

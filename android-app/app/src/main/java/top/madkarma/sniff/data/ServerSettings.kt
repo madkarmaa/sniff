@@ -9,7 +9,7 @@ const val DEFAULT_SERVER_URL = "https://sniff.madkarma.top"
 private const val PREFERENCES_NAME = "settings"
 private const val SERVER_URL_KEY = "server_url"
 
-/** The Sniff server the app asks: the official one unless the user chose their own deployment. */
+/** The Sniff server the app asks. It is the official one unless the user chose their own. */
 class ServerSettings(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 

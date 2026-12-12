@@ -10,8 +10,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 
 /**
- * No overall call timeout: it would also cap streaming the body, killing large downloads on slow
- * links.
+ * There is no overall call timeout, because it would also cap streaming the body and stop large
+ * downloads on slow links.
  */
 internal fun createHttpClient(): OkHttpClient =
     OkHttpClient.Builder()
