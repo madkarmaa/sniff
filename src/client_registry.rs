@@ -1,7 +1,9 @@
 use crate::api_error::{ApiError, ErrorKind, Stage};
-use crate::download_merge::{DOWNLOAD_TARGETS, TargetOutcome, collect_targets};
+use crate::download_merge::{
+    DOWNLOAD_TARGETS, TV_DEVICE, TV_DOWNLOAD_TARGETS, Target, TargetOutcome, collect_targets,
+};
 use crate::google_play_client::{
-    Channel, GooglePlayClient, UpstreamError, availability_restriction,
+    Channel, GooglePlayClient, INCOMPATIBLE_DEVICE, UpstreamError, availability_restriction,
 };
 use crate::session_source::{Credentials, SessionSource, upstream_error};
 use futures_util::future::join_all;
@@ -17,7 +19,7 @@ pub struct Lookup {
     /// Names of the fast-follow asset packs; any other pack is on-demand.
     pub fast_follow_packs: Vec<String>,
     pub download: DownloadInfo,
-    /// One entry per download target, in `DOWNLOAD_TARGETS` order.
+    /// One entry per download target, in the order of the targets used.
     pub targets: Vec<TargetOutcome>,
 }
 
@@ -111,6 +113,49 @@ impl ClientRegistry {
         Err(upstream_error(stage, channel, &error))
     }
 
+    /// Details of `package_name` as `device_name` sees them; `None` when
+    /// Google Play does not know the app.
+    async fn get_listing(
+        &self,
+        channel: Channel,
+        device_name: &str,
+        package_name: &str,
+    ) -> Result<Option<AppListing>, ApiError> {
+        self.with_session(
+            channel,
+            device_name,
+            &[],
+            Stage::Details,
+            |client| async move { client.get_listing(package_name).await },
+        )
+        .await
+    }
+
+    /// Details of `package_name` and the targets to download it with.
+    ///
+    /// Apps made for TVs are listed for a phone but restricted to TVs, so
+    /// they are looked up again as a TV, and downloaded as one.
+    async fn get_compatible_listing(
+        &self,
+        channel: Channel,
+        device_name: &str,
+        package_name: &str,
+    ) -> Result<(AppListing, [Target; 2]), ApiError> {
+        let phone_listing = self
+            .get_listing(channel, device_name, package_name)
+            .await?
+            .ok_or_else(|| ApiError::not_found(package_name))?;
+        if availability_restriction(&phone_listing.details) != Some(INCOMPATIBLE_DEVICE) {
+            return Ok((phone_listing, DOWNLOAD_TARGETS));
+        }
+        match self.get_listing(channel, TV_DEVICE, package_name).await? {
+            Some(tv_listing) if availability_restriction(&tv_listing.details).is_none() => {
+                Ok((tv_listing, TV_DOWNLOAD_TARGETS))
+            }
+            _ => Ok((phone_listing, DOWNLOAD_TARGETS)),
+        }
+    }
+
     /// Get latest app details and merged download info across download targets.
     ///
     /// All download targets use the version advertised in the returned details.
@@ -118,7 +163,9 @@ impl ClientRegistry {
     /// the channel's account is enrolled in, and every lookup stops early when
     /// Google Play reports the app as restricted for the account. Each target
     /// also asks for the app's fast-follow asset packs and the on-demand ones
-    /// in `asset_packs`, in case a pack differs between devices.
+    /// in `asset_packs`, in case a pack differs between devices. An app that
+    /// is incompatible with the phone profile is looked up and downloaded with
+    /// the TV profile instead.
     ///
     /// # Errors
     ///
@@ -135,19 +182,14 @@ impl ClientRegistry {
             console_error!("DEVICE_NAME is not set");
             return Err(ApiError::misconfigured());
         };
-        let AppListing {
-            details,
-            fast_follow_packs,
-        } = self
-            .with_session(
-                channel,
-                &device_name,
-                &[],
-                Stage::Details,
-                |client| async move { client.get_listing(package_name).await },
-            )
-            .await?
-            .ok_or_else(|| ApiError::not_found(package_name))?;
+        // Boxed: the listings are too large to hold inline.
+        let (
+            AppListing {
+                details,
+                fast_follow_packs,
+            },
+            download_targets,
+        ) = Box::pin(self.get_compatible_listing(channel, &device_name, package_name)).await?;
         if !channel.is_available_in(&details) {
             return Err(ApiError::channel_unavailable(channel, package_name));
         }
@@ -175,7 +217,7 @@ impl ClientRegistry {
         // Targets are fetched concurrently; `join_all` keeps their order, which
         // decides which target's main APK and dex metadata win the merge.
         // Boxed: each download future is ~90kB, too large to hold inline.
-        let results = join_all(DOWNLOAD_TARGETS.map(|target| {
+        let results = join_all(download_targets.map(|target| {
             Box::pin(async move {
                 self.with_session(
                     channel,
@@ -193,7 +235,7 @@ impl ClientRegistry {
         }))
         .await;
 
-        let (download, targets) = collect_targets(&DOWNLOAD_TARGETS, results)?;
+        let (download, targets) = collect_targets(&download_targets, results)?;
         Ok(Lookup {
             details,
             fast_follow_packs,

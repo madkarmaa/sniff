@@ -63,6 +63,10 @@ impl Channel {
 /// Google Play's availability restriction for an app any account may get.
 const UNRESTRICTED: i32 = 1;
 
+/// Google Play's availability restriction for an app made for another kind
+/// of device, such as an Android TV app looked up with a phone.
+pub const INCOMPATIBLE_DEVICE: i32 = 9;
+
 /// The availability restriction Google Play reports in `details` for the
 /// account that fetched them, or `None` when the app is not restricted.
 ///

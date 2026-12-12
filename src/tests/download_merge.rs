@@ -126,6 +126,20 @@ fn download_targets_cover_every_abi_once() {
 }
 
 #[test]
+fn tv_download_targets_cover_the_same_abis_as_a_tv() {
+    let abis: Vec<_> = TV_DOWNLOAD_TARGETS
+        .iter()
+        .map(|target| target.abi)
+        .collect();
+    assert_eq!(abis, ["arm64-v8a", "armeabi-v7a"]);
+    assert!(
+        TV_DOWNLOAD_TARGETS
+            .iter()
+            .all(|target| target.device == TV_DEVICE)
+    );
+}
+
+#[test]
 fn collect_targets_reports_every_target_when_all_succeed() -> Result<(), ApiError> {
     let results = vec![Ok(info("a")), Ok(info("b"))];
     let (merged, outcomes) = collect_targets(&DOWNLOAD_TARGETS, results)?;

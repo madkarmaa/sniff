@@ -22,6 +22,21 @@ pub const DOWNLOAD_TARGETS: [Target; 2] = [
     },
 ];
 
+/// The Android TV profile, for apps Google Play only offers to TVs.
+pub const TV_DEVICE: &str = "bravia_vu2";
+
+/// The TV profile made to advertise each ARM ABI, as for phones.
+pub const TV_DOWNLOAD_TARGETS: [Target; 2] = [
+    Target {
+        device: TV_DEVICE,
+        abi: "arm64-v8a",
+    },
+    Target {
+        device: TV_DEVICE,
+        abi: "armeabi-v7a",
+    },
+];
+
 /// Whether a download target contributed to the merged result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetOutcome {
