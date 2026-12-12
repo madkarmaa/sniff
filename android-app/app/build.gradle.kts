@@ -5,7 +5,8 @@ plugins {
 
 android {
     namespace = "top.madkarma.sniff"
-    compileSdk = 37
+    // Compose 1.13 needs the 37.1 APIs or later; minSdk and targetSdk decide runtime behavior.
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "top.madkarma.sniff"

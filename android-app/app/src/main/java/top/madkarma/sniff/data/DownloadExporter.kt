@@ -51,8 +51,8 @@ class DownloadExporter(
                 }
             } catch (error: Throwable) {
                 // The document picker already created the destination; do not leave it empty or
-                // partial.
-                runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                // partial. The original error matters more than a failed cleanup.
+                val _ = runCatching { DocumentsContract.deleteDocument(resolver, uri) }
                 throw error
             }
         }

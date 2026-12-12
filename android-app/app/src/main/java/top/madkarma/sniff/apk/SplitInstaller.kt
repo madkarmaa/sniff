@@ -90,7 +90,10 @@ class SplitInstaller(
                     committed = true
                 }
             } catch (error: Throwable) {
-                if (!committed) runCatching { installer.abandonSession(sessionId) }
+                // The original error matters more than a failed cleanup.
+                if (!committed) {
+                    val _ = runCatching { installer.abandonSession(sessionId) }
+                }
                 throw error
             }
 
