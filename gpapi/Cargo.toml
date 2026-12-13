@@ -6,7 +6,6 @@ build = "build.rs"
 license = "MIT"
 edition = "2024"
 description = "A library for interacting with the Google Play API"
-homepage = "https://github.com/EFForg/rs-google-play/tree/master/gpapi"
 repository = "https://github.com/EFForg/rs-google-play/tree/master/gpapi"
 
 [lib]
