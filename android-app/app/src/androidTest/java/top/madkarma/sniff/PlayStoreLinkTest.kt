@@ -15,6 +15,7 @@ class PlayStoreLinkTest {
                 "https://play.google.com/store/apps/details?id=com.discord&hl=en",
                 "  https://play.google.com/store/apps/details?hl=en&id=com.discord\n",
                 "http://play.google.com/store/apps/details/?id=com.discord",
+                "https://play.google.com/store/apps/details/Discord_Chat_Talk?id=com.discord",
                 "market://details?id=com.discord",
             )
             .forEach { assertEquals(it, "com.discord", packageIdFromInput(it)) }
@@ -45,6 +46,12 @@ class PlayStoreLinkTest {
         assertEquals(
             "https://play.google.com/store/apps/details",
             packageIdFromInput("https://play.google.com/store/apps/details"),
+        )
+        assertEquals(
+            "https://play.google.com/store/apps/details/Discord/extra?id=com.discord",
+            packageIdFromInput(
+                "https://play.google.com/store/apps/details/Discord/extra?id=com.discord",
+            ),
         )
         assertEquals("mailto:someone", packageIdFromInput("mailto:someone"))
     }
