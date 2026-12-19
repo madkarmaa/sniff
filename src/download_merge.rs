@@ -9,9 +9,9 @@ pub struct Target {
     pub abi: &'static str,
 }
 
-/// The ARM ABIs only. x86 is left out: almost no phone ships it, and its
-/// targets added two upstream calls each to every lookup while often failing.
-pub const DOWNLOAD_TARGETS: [Target; 2] = [
+/// One device per ABI: Google Play picks the ABI from the device profile,
+/// not from the advertised one.
+pub const DOWNLOAD_TARGETS: [Target; 4] = [
     Target {
         device: "px_9a",
         abi: "arm64-v8a",
@@ -20,13 +20,21 @@ pub const DOWNLOAD_TARGETS: [Target; 2] = [
         device: "sm_a13_5g",
         abi: "armeabi-v7a",
     },
+    Target {
+        device: "asus_k013",
+        abi: "x86",
+    },
+    Target {
+        device: "acer_googlebook_14_moonstone",
+        abi: "x86_64",
+    },
 ];
 
 /// The Android TV profile, for apps Google Play only offers to TVs.
 pub const TV_DEVICE: &str = "bravia_vu2";
 
-/// The TV profile made to advertise each ARM ABI, as for phones.
-pub const TV_DOWNLOAD_TARGETS: [Target; 2] = [
+/// The TV profiles for each ABI, as for phones.
+pub const TV_DOWNLOAD_TARGETS: [Target; 3] = [
     Target {
         device: TV_DEVICE,
         abi: "arm64-v8a",
@@ -34,6 +42,10 @@ pub const TV_DOWNLOAD_TARGETS: [Target; 2] = [
     Target {
         device: TV_DEVICE,
         abi: "armeabi-v7a",
+    },
+    Target {
+        device: "nexus_player",
+        abi: "x86",
     },
 ];
 

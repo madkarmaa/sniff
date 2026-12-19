@@ -140,19 +140,19 @@ impl ClientRegistry {
         channel: Channel,
         device_name: &str,
         package_name: &str,
-    ) -> Result<(AppListing, [Target; 2]), ApiError> {
+    ) -> Result<(AppListing, &'static [Target]), ApiError> {
         let phone_listing = self
             .get_listing(channel, device_name, package_name)
             .await?
             .ok_or_else(|| ApiError::not_found(package_name))?;
         if availability_restriction(&phone_listing.details) != Some(INCOMPATIBLE_DEVICE) {
-            return Ok((phone_listing, DOWNLOAD_TARGETS));
+            return Ok((phone_listing, &DOWNLOAD_TARGETS));
         }
         match self.get_listing(channel, TV_DEVICE, package_name).await? {
             Some(tv_listing) if availability_restriction(&tv_listing.details).is_none() => {
-                Ok((tv_listing, TV_DOWNLOAD_TARGETS))
+                Ok((tv_listing, &TV_DOWNLOAD_TARGETS))
             }
-            _ => Ok((phone_listing, DOWNLOAD_TARGETS)),
+            _ => Ok((phone_listing, &DOWNLOAD_TARGETS)),
         }
     }
 
@@ -217,7 +217,7 @@ impl ClientRegistry {
         // Targets are fetched concurrently; `join_all` keeps their order, which
         // decides which target's main APK and dex metadata win the merge.
         // Boxed: each download future is ~90kB, too large to hold inline.
-        let results = join_all(download_targets.map(|target| {
+        let results = join_all(download_targets.iter().map(|target| {
             Box::pin(async move {
                 self.with_session(
                     channel,
@@ -235,7 +235,7 @@ impl ClientRegistry {
         }))
         .await;
 
-        let (download, targets) = collect_targets(&download_targets, results)?;
+        let (download, targets) = collect_targets(download_targets, results)?;
         Ok(Lookup {
             details,
             fast_follow_packs,

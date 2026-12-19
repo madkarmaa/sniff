@@ -152,7 +152,7 @@ fn remaining_ttl_counts_down_with_age() {
 fn only_successes_and_unknown_apps_are_cacheable() {
     assert_eq!(ttl_secs(200), Some(TTL_SECS));
     assert_eq!(ttl_secs(404), Some(NOT_FOUND_TTL_SECS));
-    assert!(NOT_FOUND_TTL_SECS < TTL_SECS);
+    const { assert!(NOT_FOUND_TTL_SECS < TTL_SECS) };
     for status in [400, 422, 429, 500, 501, 502, 503] {
         assert_eq!(ttl_secs(status), None, "{status}");
     }

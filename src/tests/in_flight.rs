@@ -74,6 +74,7 @@ fn a_lookup_that_runs_too_long_is_abandoned_and_replaced() {
 #[test]
 fn clones_share_the_lookups() {
     let lookups = InFlight::<u32>::default();
-    let _leader = lead(lookups.join("app", 0));
-    let _follower = follow(lookups.clone().join("app", 0));
+    let clone = lookups.clone();
+    let _leader = lead(clone.join("app", 0));
+    let _follower = follow(lookups.join("app", 0));
 }

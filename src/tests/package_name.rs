@@ -60,7 +60,7 @@ fn enforces_the_length_limit() {
 #[test]
 fn error_message_does_not_echo_the_input() {
     let error = validate_package_name("<script>alert(1)</script>").err();
-    let message = error.map(|e| e.message().to_string()).unwrap_or_default();
+    let message = error.map_or_default(|e| e.message().to_string());
     assert!(message.starts_with("Invalid package name"));
     assert!(!message.contains("script"));
 }

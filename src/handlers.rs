@@ -98,7 +98,9 @@ pub struct Caller {
                  ],
                  "targets": [
                      { "abi": "arm64-v8a", "device": "px_9a", "success": true, "error": null },
-                     { "abi": "armeabi-v7a", "device": "sm_a13_5g", "success": true, "error": null }
+                     { "abi": "armeabi-v7a", "device": "sm_a13_5g", "success": true, "error": null },
+                     { "abi": "x86", "device": "asus_k013", "success": false, "error": "Google Play returned HTTP 500" },
+                     { "abi": "x86_64", "device": "acer_googlebook_14_moonstone", "success": true, "error": null }
                  ]
              },
              "error": null
