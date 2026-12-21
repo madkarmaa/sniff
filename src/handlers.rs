@@ -2,11 +2,11 @@ use crate::api_error::ApiError;
 use crate::asset_pack_names::requested_asset_packs;
 use crate::client_registry::SharedClientRegistry;
 use crate::edge_cache;
-use crate::google_play_client::Channel;
 use crate::openapi_schema::{
     ApiResponse, DownloadResponse, ErrorResponse, SerializableDetailsResponse,
 };
 use crate::package_name::validate_package_name;
+use crate::release::Release;
 use crate::responses;
 use crate::shared_lookup;
 use std::rc::Rc;
@@ -36,11 +36,11 @@ pub struct Caller {
     path = "/v3/download/{package_name}/{channel}",
     params(
         ("package_name" = String, Path, description = "Android package name: dot-separated segments of letters, digits and underscores, each starting with a letter (at most 255 characters)", example = "com.discord"),
-        ("channel" = String, Path, description = "Release channel (case-insensitive)", example = "stable"),
+        ("channel" = String, Path, description = "Release channel: stable, beta or alpha (case-insensitive), or a version code to download that version. Version codes are looked up with the stable channel's account and must be one Google Play still serves.", example = "stable"),
         ("asset_packs" = Option<String>, Query, description = "Comma-separated names of on-demand asset packs to include (at most 20; letters, digits and underscores). Google Play does not list these packs, so their names must come from the app itself. Names it does not know are left out of the response. Fast-follow packs are always included.", example = "krisp")
     ),
     responses(
-        (status = 200, description = "Latest app details and download info retrieved successfully. Served from a 120-second edge cache; see X-Sniff-Cache. Check data.targets: a lookup where only some targets succeeded still returns 200.",
+        (status = 200, description = "App details and download info of the channel's latest version, or of the requested version code, retrieved successfully. Served from a 120-second edge cache; see X-Sniff-Cache. Check data.targets: a lookup where only some targets succeeded still returns 200.",
          body = ApiResponse<DownloadResponse<SerializableDetailsResponse>>,
          headers(
              ("X-Sniff-Cache" = String, description = "HIT when served from the edge cache, MISS when freshly fetched"),
@@ -106,7 +106,7 @@ pub struct Caller {
              "error": null
          })
         ),
-        (status = 400, description = "Invalid channel, invalid package name, invalid or too many asset pack names, or channel not available for the package",
+        (status = 400, description = "Invalid channel or version code, invalid package name, invalid or too many asset pack names, or channel not available for the package",
          body = ErrorResponse,
          example = json!({
              "success": false,
@@ -114,7 +114,7 @@ pub struct Caller {
              "error": "Invalid Channel: snapshot"
          })
         ),
-        (status = 404, description = "App not found. Served from a 60-second edge cache; see X-Sniff-Cache.",
+        (status = 404, description = "App, or the requested version code, not found. Served from a 60-second edge cache; see X-Sniff-Cache.",
          body = ErrorResponse,
          headers(
              ("X-Sniff-Cache" = String, description = "HIT when served from the edge cache, MISS when freshly fetched"),
@@ -188,7 +188,7 @@ pub struct Caller {
 // state across several device targets; heap-allocating would add indirection
 // for little benefit on this endpoint.
 #[allow(clippy::future_not_send, clippy::large_futures)]
-/// Fetch latest app details and merged download info.
+/// Fetch app details and merged download info for a channel or version code.
 ///
 /// Concurrent requests for the same uncached app share one lookup (see
 /// `shared_lookup`). Lookup failures are returned as error responses, so this only fails when
@@ -203,8 +203,8 @@ pub async fn get_download_info(
     caller: Caller,
     app: AppState,
 ) -> Result<Response> {
-    let channel = match Channel::from_str(&channel) {
-        Ok(channel) => channel,
+    let release = match Release::from_str(&channel) {
+        Ok(release) => release,
         Err(message) => return responses::error(&ApiError::invalid_request(message)),
     };
     if let Err(error) = validate_package_name(&package_name) {
@@ -217,14 +217,14 @@ pub async fn get_download_info(
 
     // Keyed by the validated inputs, so a hit never reaches Google.
     let cache_key =
-        edge_cache::cache_key(&caller.request_url, &package_name, channel, &asset_packs);
+        edge_cache::cache_key(&caller.request_url, &package_name, release, &asset_packs);
     if let Some(hit) = edge_cache::lookup(&cache_key).await {
         return Ok(hit);
     }
 
     let request = shared_lookup::LookupRequest {
         package_name: &package_name,
-        channel,
+        release,
         asset_packs: &asset_packs,
     };
     shared_lookup::respond(cache_key, &request, &caller, &app).await

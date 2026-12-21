@@ -108,10 +108,17 @@ impl Gpapi {
         &self,
         pkg_name: S,
     ) -> Result<Option<DetailsResponse>, Box<dyn Error + Send + Sync>> {
-        Ok(self.listing(pkg_name).await?.map(|listing| listing.details))
+        Ok(self
+            .listing(pkg_name, None)
+            .await?
+            .map(|listing| listing.details))
     }
 
     /// Like `details`, and also reports the app's fast-follow asset packs.
+    ///
+    /// With `version_code`, Google Play describes that version instead of the
+    /// one the account would get, and leaves the version out when it does not
+    /// know it.
     ///
     /// # Errors
     ///
@@ -119,12 +126,16 @@ impl Gpapi {
     pub async fn listing<S: Into<String>>(
         &self,
         pkg_name: S,
+        version_code: Option<i64>,
     ) -> Result<Option<AppListing>, Box<dyn Error + Send + Sync>> {
         if self.auth_token.is_none() {
             return Err(Box::new(GpapiError::new(GpapiErrorKind::LoginRequired)));
         }
         let mut form_params = HashMap::new();
         form_params.insert("doc", pkg_name.into());
+        if let Some(version_code) = version_code {
+            form_params.insert("vc", version_code.to_string());
+        }
 
         let headers = self.get_default_headers()?;
 

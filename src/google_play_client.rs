@@ -146,8 +146,8 @@ impl GooglePlayClient {
         self.client.restore_session(state);
     }
 
-    /// Fetch app details and fast-follow asset packs; `None` when Google
-    /// Play does not know the app.
+    /// Fetch app details and fast-follow asset packs, of `version_code` when
+    /// given; `None` when Google Play does not know the app.
     ///
     /// # Errors
     ///
@@ -155,8 +155,9 @@ impl GooglePlayClient {
     pub async fn get_listing(
         &self,
         package_name: &str,
+        version_code: Option<i64>,
     ) -> Result<Option<AppListing>, UpstreamError> {
-        match self.client.listing(package_name).await {
+        match self.client.listing(package_name, version_code).await {
             // The details endpoint answers 404 for unknown packages; before
             // gpapi reported HTTP errors that surfaced as an empty payload.
             Err(e) if gpapi::error::http_status(&*e) == Some(404) => Ok(None),

@@ -3,11 +3,11 @@
 
 use crate::api_error::ApiError;
 use crate::edge_cache;
-use crate::google_play_client::Channel;
 use crate::handlers::{AppState, Caller};
 use crate::in_flight::{Follower, InFlight, Progress, Turn};
 use crate::openapi_schema::{ApiResponse, DownloadInfo, DownloadResponse, TargetReport};
 use crate::rate_limit;
+use crate::release::Release;
 use crate::responses;
 use crate::serializable_types::SerializableDetailsResponse as JsonDetails;
 use std::rc::Rc;
@@ -29,7 +29,7 @@ const FOLLOWER_CHECK_INTERVAL: Duration = Duration::from_millis(100);
 /// What a lookup fetches, as validated from the request.
 pub struct LookupRequest<'a> {
     pub package_name: &'a str,
-    pub channel: Channel,
+    pub release: Release,
     /// On-demand asset packs the client named, sorted and deduplicated.
     pub asset_packs: &'a [String],
 }
@@ -82,7 +82,7 @@ async fn wait_for(follower: &Follower<SharedOutcome>) -> Option<SharedOutcome> {
 async fn look_up(app: &AppState, request: &LookupRequest<'_>) -> SharedOutcome {
     let lookup = app
         .registry
-        .get_download_info(request.package_name, request.channel, request.asset_packs)
+        .get_download_info(request.package_name, request.release, request.asset_packs)
         .await?;
     let body = ApiResponse {
         success: true,

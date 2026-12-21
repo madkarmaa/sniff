@@ -13,6 +13,7 @@ mod in_flight;
 mod openapi_schema;
 mod package_name;
 mod rate_limit;
+mod release;
 mod responses;
 mod serializable_types;
 mod session_cache;

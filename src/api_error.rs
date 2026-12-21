@@ -98,6 +98,13 @@ impl ApiError {
         )
     }
 
+    pub fn version_not_found(package_name: &str, version_code: i64) -> Self {
+        Self::new(
+            ErrorKind::NotFound,
+            format!("Version {version_code} of '{package_name}' not found"),
+        )
+    }
+
     pub fn channel_unavailable(channel: Channel, package_name: &str) -> Self {
         Self::new(
             ErrorKind::ChannelUnavailable,

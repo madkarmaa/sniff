@@ -50,6 +50,12 @@ fn constructors_use_the_expected_kinds() {
         unavailable.message(),
         "Channel 'alpha' is not available for package 'com.a.b'"
     );
+    let unknown_version = ApiError::version_not_found("com.a.b", 42);
+    assert_eq!(unknown_version.status(), 404);
+    assert_eq!(
+        unknown_version.message(),
+        "Version 42 of 'com.a.b' not found"
+    );
     assert_eq!(ApiError::internal().status(), 500);
     assert_eq!(ApiError::too_many_requests().status(), 429);
 }

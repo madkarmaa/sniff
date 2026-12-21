@@ -9,7 +9,7 @@ fn key(raw: &str, package_name: &str, channel: &str) -> Result<String, String> {
     Ok(cache_key(
         &url(raw),
         package_name,
-        Channel::from_str(channel)?,
+        Release::from_str(channel)?,
         &[],
     ))
 }
@@ -114,7 +114,7 @@ fn cache_key_keeps_only_the_asset_packs_of_the_query() -> Result<(), String> {
     let with_packs = cache_key(
         &url("https://example.test/v3/download/com.a.b/stable?utm=1&asset_packs=voice,krisp"),
         "com.a.b",
-        Channel::from_str("stable")?,
+        Release::from_str("stable")?,
         &packs,
     );
     assert_eq!(
@@ -156,4 +156,23 @@ fn only_successes_and_unknown_apps_are_cacheable() {
     for status in [400, 422, 429, 500, 501, 502, 503] {
         assert_eq!(ttl_secs(status), None, "{status}");
     }
+}
+
+#[test]
+fn cache_key_keeps_version_codes_without_leading_zeros() -> Result<(), String> {
+    let padded = key(
+        "https://example.test/v3/download/com.a.b/0359020",
+        "com.a.b",
+        "0359020",
+    )?;
+    assert_eq!(padded, "https://example.test/v3/download/com.a.b/359020");
+    assert_ne!(
+        padded,
+        key(
+            "https://example.test/v3/download/com.a.b/358015",
+            "com.a.b",
+            "358015"
+        )?
+    );
+    Ok(())
 }

@@ -3,13 +3,18 @@
 </h1>
 
 Sniff is a Cloudflare Worker that returns Google Play app details and download URLs
-for the stable, beta, and alpha release channels. The details include the version
-code, changelog, and download size.
+for the stable, beta, and alpha release channels, or for a specific version code.
+The details include the version code, changelog, and download size.
 
 ## API endpoints
 
 The interactive API reference is at `/v3/docs` and the OpenAPI document at
 `/v3/openapi.json`.
+
+`GET /v3/download/{package_name}/{channel}` takes `stable`, `beta`, `alpha`, or a
+version code such as `/v3/download/com.discord/359020`. Version codes use the stable
+account. Google Play serves a testing account its testing build on every channel,
+so a version code is the way to get the stable build from such an account.
 
 ## Android app
 

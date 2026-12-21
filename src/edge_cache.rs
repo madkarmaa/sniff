@@ -10,7 +10,7 @@
 
 use crate::API_PREFIX;
 use crate::asset_pack_names;
-use crate::google_play_client::Channel;
+use crate::release::Release;
 use worker::{Cache, Context, Response, Url, console_error};
 
 /// How long a successful download response is served from the edge cache.
@@ -43,7 +43,7 @@ pub const fn ttl_secs(status: u16) -> Option<u64> {
 /// Canonical cache key for a download lookup.
 ///
 /// Built from the validated inputs rather than the raw request URL: the
-/// channel is lower-cased, the fragment is dropped and the query keeps only
+/// channel is lower-cased, a version code loses its leading zeros, the fragment is dropped and the query keeps only
 /// the asset packs (already sorted and deduplicated), so trivially different
 /// URLs share one entry. The package name is case-sensitive on Google Play and
 /// is kept as is.
@@ -51,11 +51,11 @@ pub const fn ttl_secs(status: u16) -> Option<u64> {
 pub fn cache_key(
     request_url: &Url,
     package_name: &str,
-    channel: Channel,
+    release: Release,
     asset_packs: &[String],
 ) -> String {
     let mut url = request_url.clone();
-    url.set_path(&format!("{API_PREFIX}/download/{package_name}/{channel}"));
+    url.set_path(&format!("{API_PREFIX}/download/{package_name}/{release}"));
     url.set_query(None);
     if !asset_packs.is_empty() {
         url.query_pairs_mut()

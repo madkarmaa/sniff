@@ -1,6 +1,6 @@
 [package]
 name = "sniff"
-version = "3.2.0"
+version = "3.3.0"
 edition = "2024"
 authors = ["MadKarma <me@madkarma.top>"]
 repository = "https://github.com/madkarmaa/sniff"
