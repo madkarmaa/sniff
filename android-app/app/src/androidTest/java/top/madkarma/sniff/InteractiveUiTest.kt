@@ -52,6 +52,7 @@ class InteractiveUiTest {
                     packageId: String,
                     channel: ReleaseChannel,
                     assetPacks: List<String>,
+                    versionCode: Long?,
                     onProgress: ProgressListener,
                 ) = result
             }

@@ -48,9 +48,15 @@ class DownloadViewModel(
 
     /**
      * Downloads the app named by [input], either a package ID or a Google Play link, with the
-     * on-demand asset packs named in [assetPacks].
+     * on-demand asset packs named in [assetPacks], and the version in [versionCode] when it is not
+     * blank.
      */
-    fun download(input: String, channel: ReleaseChannel, assetPacks: String = "") {
+    fun download(
+        input: String,
+        channel: ReleaseChannel,
+        assetPacks: String = "",
+        versionCode: String = "",
+    ) {
         if (state.value.busy) return
         mutableState.value = DownloadUiState(busy = true)
 
@@ -58,7 +64,12 @@ class DownloadViewModel(
             try {
                 val packageId = packageIdFromInput(input)
                 val packNames = parseAssetPackNames(assetPacks)
-                val result = repository.download(packageId, channel, packNames, ::showProgress)
+                // The form only takes up to 10 digits, so any entry parses.
+                val version = versionCode.toLongOrNull()
+                // The server looks a version up with the stable account, whatever the channel.
+                val source = if (version != null) ReleaseChannel.STABLE else channel
+                val result =
+                    repository.download(packageId, source, packNames, version, ::showProgress)
 
                 val ready =
                     if (result.cached) R.string.status_ready_cached else R.string.status_ready

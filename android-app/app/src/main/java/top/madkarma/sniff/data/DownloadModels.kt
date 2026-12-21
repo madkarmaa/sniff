@@ -62,6 +62,10 @@ interface DownloadSource {
         channel: ReleaseChannel,
         /** On-demand asset packs to include; Google Play does not list them. */
         assetPacks: List<String> = emptyList(),
+        /**
+         * Downloads this version instead of the channel's latest; the server uses stable for it.
+         */
+        versionCode: Long? = null,
         onProgress: ProgressListener,
     ): DownloadResult
 }

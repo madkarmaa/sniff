@@ -8,6 +8,9 @@
     <string name="alpha">Alpha</string>
     <string name="release_channel">Release channel</string>
     <string name="download">Download</string>
+    <string name="version_code_option">Specific version</string>
+    <string name="version_code">Version code</string>
+    <string name="version_code_description">Downloads this version instead of the latest on the channel. Google Play must still offer it.</string>
     <string name="asset_packs">On-demand asset packs</string>
     <string name="asset_packs_names">Pack names</string>
     <string name="asset_packs_example" translatable="false">krisp, levels</string>

@@ -1,5 +1,6 @@
 package top.madkarma.sniff.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,12 +45,14 @@ internal fun DownloadForm(
     packageId: String,
     channel: ReleaseChannel,
     assetPacks: String,
+    versionCode: String,
     enabled: Boolean,
     /** Once there is a result, installing it is the main action and downloading steps back. */
     hasResult: Boolean,
     onPackageIdChange: (String) -> Unit,
     onChannelChange: (ReleaseChannel) -> Unit,
     onAssetPacksChange: (String) -> Unit,
+    onVersionCodeChange: (String) -> Unit,
     onDownload: () -> Unit,
 ) {
     val canDownload = enabled && packageId.isNotBlank()
@@ -87,8 +90,36 @@ internal fun DownloadForm(
             },
         modifier = Modifier.fillMaxWidth(),
     )
-    ChannelChoice(channel, enabled, onChannelChange)
-    AssetPackOption(assetPacks, enabled, onAssetPacksChange, keyboard, keyboardActions)
+    // The server looks a version code up with the stable account, so that is what the row shows.
+    val versionCodeSet = versionCode.isNotEmpty()
+    ChannelChoice(
+        channel = if (versionCodeSet) ReleaseChannel.STABLE else channel,
+        enabled = enabled && !versionCodeSet,
+        onChannelChange = onChannelChange,
+    )
+    OptionalField(
+        title = R.string.version_code_option,
+        label = R.string.version_code,
+        placeholder = null,
+        description = R.string.version_code_description,
+        value = versionCode,
+        // Android version codes are positive integers, at most 10 digits.
+        onValueChange = { onVersionCodeChange(it.filter(Char::isDigit).take(10)) },
+        enabled = enabled,
+        keyboard = keyboard.copy(keyboardType = KeyboardType.Number),
+        keyboardActions = keyboardActions,
+    )
+    OptionalField(
+        title = R.string.asset_packs,
+        label = R.string.asset_packs_names,
+        placeholder = R.string.asset_packs_example,
+        description = R.string.asset_packs_description,
+        value = assetPacks,
+        onValueChange = onAssetPacksChange,
+        enabled = enabled,
+        keyboard = keyboard.copy(keyboardType = KeyboardType.Ascii),
+        keyboardActions = keyboardActions,
+    )
     if (hasResult) {
         FilledTonalButton(
             onClick = onDownload,
@@ -132,16 +163,20 @@ private fun ChannelChoice(
     }
 }
 
-/** Few apps need on-demand packs, so their field stays folded until asked for or filled in. */
+/** A field few downloads need, so it stays folded until asked for or filled in. */
 @Composable
-private fun AssetPackOption(
-    assetPacks: String,
+private fun OptionalField(
+    @StringRes title: Int,
+    @StringRes label: Int,
+    @StringRes placeholder: Int?,
+    @StringRes description: Int,
+    value: String,
+    onValueChange: (String) -> Unit,
     enabled: Boolean,
-    onAssetPacksChange: (String) -> Unit,
     keyboard: KeyboardOptions,
     keyboardActions: KeyboardActions,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(assetPacks.isNotEmpty()) }
+    var expanded by rememberSaveable { mutableStateOf(value.isNotEmpty()) }
     val state = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
 
     Row(
@@ -153,7 +188,7 @@ private fun AssetPackOption(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.asset_packs),
+            text = stringResource(title),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
@@ -166,15 +201,15 @@ private fun AssetPackOption(
     if (!expanded) return
 
     OutlinedTextField(
-        value = assetPacks,
-        onValueChange = onAssetPacksChange,
+        value = value,
+        onValueChange = onValueChange,
         enabled = enabled,
-        label = { Text(stringResource(R.string.asset_packs_names)) },
-        placeholder = { Text(stringResource(R.string.asset_packs_example)) },
-        supportingText = { Text(stringResource(R.string.asset_packs_description)) },
+        label = { Text(stringResource(label)) },
+        placeholder = placeholder?.let { { Text(stringResource(it)) } },
+        supportingText = { Text(stringResource(description)) },
         singleLine = true,
         textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace),
-        keyboardOptions = keyboard.copy(keyboardType = KeyboardType.Ascii),
+        keyboardOptions = keyboard,
         keyboardActions = keyboardActions,
         modifier = Modifier.fillMaxWidth(),
     )

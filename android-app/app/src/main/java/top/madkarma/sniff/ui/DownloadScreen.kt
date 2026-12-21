@@ -58,6 +58,7 @@ internal fun DownloadScreen(
     LaunchedEffect(incoming) { if (incoming != null) packageId = incoming.text }
     var channel by rememberSaveable { mutableStateOf(ReleaseChannel.STABLE) }
     var assetPacks by rememberSaveable { mutableStateOf("") }
+    var versionCode by rememberSaveable { mutableStateOf("") }
     var resign by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -124,15 +125,17 @@ internal fun DownloadScreen(
                     packageId = packageId,
                     channel = channel,
                     assetPacks = assetPacks,
+                    versionCode = versionCode,
                     enabled = !state.busy,
                     hasResult = state.result != null,
                     onPackageIdChange = { packageId = it },
                     onChannelChange = { channel = it },
                     onAssetPacksChange = { assetPacks = it },
+                    onVersionCodeChange = { versionCode = it },
                     onDownload = {
                         focus.clearFocus()
                         askNotifications()
-                        model.download(packageId, channel, assetPacks)
+                        model.download(packageId, channel, assetPacks, versionCode)
                     },
                 )
                 state.result?.let { result ->

@@ -21,6 +21,7 @@ internal class SniffApi(
         packageId: String,
         channel: ReleaseChannel,
         assetPacks: List<String> = emptyList(),
+        versionCode: Long? = null,
     ): DownloadPlan {
         val endpoint =
             serverUrl()
@@ -29,7 +30,7 @@ internal class SniffApi(
                 .addPathSegment(API_VERSION)
                 .addPathSegment("download")
                 .addPathSegment(packageId)
-                .addPathSegment(channel.apiName)
+                .addPathSegment(versionCode?.toString() ?: channel.apiName)
                 .apply {
                     if (assetPacks.isNotEmpty()) {
                         addQueryParameter("asset_packs", assetPacks.joinToString(","))

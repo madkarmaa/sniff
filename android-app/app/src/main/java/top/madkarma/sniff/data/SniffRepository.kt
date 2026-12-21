@@ -28,6 +28,7 @@ class SniffRepository(
         packageId: String,
         channel: ReleaseChannel,
         assetPacks: List<String>,
+        versionCode: Long?,
         onProgress: ProgressListener,
     ): DownloadResult =
         withContext(io) {
@@ -37,7 +38,7 @@ class SniffRepository(
 
             onProgress(uiText(R.string.progress_fetching), null)
 
-            val plan = api.fetchDownloadPlan(packageId, channel, assetPacks)
+            val plan = api.fetchDownloadPlan(packageId, channel, assetPacks, versionCode)
             val folder = File(root, packageId)
             removeIncompleteFolders()
 
