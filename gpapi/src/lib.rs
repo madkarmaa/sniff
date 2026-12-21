@@ -61,6 +61,7 @@
 mod asset_packs;
 mod auth;
 mod auth_token;
+mod bulk_details;
 mod checkin;
 mod consts;
 mod delivery;
@@ -68,8 +69,6 @@ mod details;
 mod devices;
 pub mod error;
 mod headers;
-mod items;
-mod items_messages;
 mod resume;
 mod session;
 mod transport;

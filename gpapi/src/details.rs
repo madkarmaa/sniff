@@ -1,8 +1,6 @@
 use crate::Gpapi;
 use crate::error::{Error as GpapiError, ErrorKind as GpapiErrorKind};
-use googleplay_protobuf::{
-    BulkDetailsRequest, BulkDetailsResponse, DetailsResponse, ResponseWrapper,
-};
+use googleplay_protobuf::{DetailsResponse, ResponseWrapper};
 use prost::Message;
 use std::collections::HashMap;
 use std::error::Error;
@@ -152,43 +150,6 @@ impl Gpapi {
             details,
             fast_follow_packs: fast_follow_packs(&bytes)?,
         }))
-    }
-
-    /// Play Store bulk detail request for multiple apps.
-    ///
-    /// # Arguments
-    ///
-    /// * `pkg_names` - An array of string types specifying package app IDs
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if login is required or if the bulk-details request
-    /// fails.
-    pub async fn bulk_details(
-        &self,
-        pkg_names: &[&str],
-    ) -> Result<Option<BulkDetailsResponse>, Box<dyn Error + Send + Sync>> {
-        if self.auth_token.is_none() {
-            return Err(Box::new(GpapiError::new(GpapiErrorKind::LoginRequired)));
-        }
-        let req = BulkDetailsRequest {
-            doc_id: pkg_names.iter().copied().map(String::from).collect(),
-            include_child_docs: Some(false),
-            ..Default::default()
-        };
-        let mut bytes = Vec::with_capacity(req.encoded_len());
-        req.encode(&mut bytes)?;
-        let resp = self
-            .execute_request(
-                "bulkDetails",
-                None,
-                Some(&bytes),
-                self.get_default_headers()?,
-            )
-            .await?;
-        Ok(resp
-            .payload
-            .and_then(|payload| payload.bulk_details_response))
     }
 }
 
