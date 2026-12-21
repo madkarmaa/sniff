@@ -43,21 +43,28 @@ impl Channel {
     /// Whether `details`, fetched with this channel's account, offer this channel.
     ///
     /// Beta and alpha builds are only served to accounts enrolled in the app's
-    /// testing program, which Google Play reports in the app details.
+    /// testing program.
     #[must_use]
     pub fn is_available_in(self, details: &DetailsResponse) -> bool {
         match self {
             Self::Stable => true,
-            Self::Beta | Self::Alpha => details
-                .item
-                .as_ref()
-                .and_then(|item| item.details.as_ref())
-                .and_then(|details| details.app_details.as_ref())
-                .and_then(|app_details| app_details.testing_program_info.as_ref())
-                .and_then(|info| info.subscribed)
-                .unwrap_or(false),
+            Self::Beta | Self::Alpha => is_enrolled_in_testing(details),
         }
     }
+}
+
+/// Whether the account that fetched `details` is enrolled in the app's testing
+/// program, as Google Play reports in them.
+#[must_use]
+pub fn is_enrolled_in_testing(details: &DetailsResponse) -> bool {
+    details
+        .item
+        .as_ref()
+        .and_then(|item| item.details.as_ref())
+        .and_then(|details| details.app_details.as_ref())
+        .and_then(|app_details| app_details.testing_program_info.as_ref())
+        .and_then(|info| info.subscribed)
+        .unwrap_or(false)
 }
 
 /// Google Play's availability restriction for an app any account may get.
@@ -163,6 +170,20 @@ impl GooglePlayClient {
             Err(e) if gpapi::error::http_status(&*e) == Some(404) => Ok(None),
             other => other,
         }
+    }
+
+    /// The version code on the app's production track, asked without the
+    /// account so its testing programs do not change it; `None` when Google
+    /// Play lists no version.
+    ///
+    /// # Errors
+    ///
+    /// Returns the upstream error if the API request fails.
+    pub async fn get_production_version_code(
+        &self,
+        package_name: &str,
+    ) -> Result<Option<i64>, UpstreamError> {
+        self.client.production_version_code(package_name).await
     }
 
     /// Fetch download info, with the named asset packs.

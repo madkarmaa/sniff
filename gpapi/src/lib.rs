@@ -68,6 +68,8 @@ mod details;
 mod devices;
 pub mod error;
 mod headers;
+mod items;
+mod items_messages;
 mod resume;
 mod session;
 mod transport;

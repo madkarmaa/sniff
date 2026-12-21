@@ -13,8 +13,10 @@ The interactive API reference is at `/v3/docs` and the OpenAPI document at
 
 `GET /v3/download/{package_name}/{channel}` takes `stable`, `beta`, `alpha`, or a
 version code such as `/v3/download/com.discord/359020`. Version codes use the stable
-account. Google Play serves a testing account its testing build on every channel,
-so a version code is the way to get the stable build from such an account.
+account. Google Play serves a testing account its testing build on every channel.
+When the stable account is a tester, `stable` still returns the production build:
+Google Play reports its version to requests without an account. Beta and alpha need
+an account enrolled in that track.
 
 ## Android app
 

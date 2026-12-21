@@ -1,9 +1,7 @@
 use crate::api_error::{ApiError, ErrorKind, Stage};
-use crate::download_merge::{
-    DOWNLOAD_TARGETS, TV_DEVICE, TV_DOWNLOAD_TARGETS, Target, TargetOutcome, collect_targets,
-};
+use crate::download_merge::{TargetOutcome, collect_targets};
 use crate::google_play_client::{
-    Channel, GooglePlayClient, INCOMPATIBLE_DEVICE, UpstreamError, availability_restriction,
+    Channel, GooglePlayClient, UpstreamError, availability_restriction,
 };
 use crate::release::Release;
 use crate::session_source::{Credentials, SessionSource, upstream_error};
@@ -114,55 +112,6 @@ impl ClientRegistry {
         Err(upstream_error(stage, channel, &error))
     }
 
-    /// Details of `package_name` as `device_name` sees them, of `version_code`
-    /// when given; `None` when Google Play does not know the app.
-    async fn get_listing(
-        &self,
-        channel: Channel,
-        device_name: &str,
-        package_name: &str,
-        version_code: Option<i64>,
-    ) -> Result<Option<AppListing>, ApiError> {
-        self.with_session(
-            channel,
-            device_name,
-            &[],
-            Stage::Details,
-            |client| async move { client.get_listing(package_name, version_code).await },
-        )
-        .await
-    }
-
-    /// Details of `package_name` and the targets to download it with.
-    ///
-    /// Apps made for TVs are listed for a phone but restricted to TVs, so
-    /// they are looked up again as a TV, and downloaded as one.
-    async fn get_compatible_listing(
-        &self,
-        release: Release,
-        device_name: &str,
-        package_name: &str,
-    ) -> Result<(AppListing, &'static [Target]), ApiError> {
-        let channel = release.channel();
-        let version_code = release.version_code();
-        let phone_listing = self
-            .get_listing(channel, device_name, package_name, version_code)
-            .await?
-            .ok_or_else(|| ApiError::not_found(package_name))?;
-        if availability_restriction(&phone_listing.details) != Some(INCOMPATIBLE_DEVICE) {
-            return Ok((phone_listing, &DOWNLOAD_TARGETS));
-        }
-        match self
-            .get_listing(channel, TV_DEVICE, package_name, version_code)
-            .await?
-        {
-            Some(tv_listing) if availability_restriction(&tv_listing.details).is_none() => {
-                Ok((tv_listing, &TV_DOWNLOAD_TARGETS))
-            }
-            _ => Ok((phone_listing, &DOWNLOAD_TARGETS)),
-        }
-    }
-
     /// Get app details and merged download info across download targets, for
     /// the latest version on a channel or for one version code.
     ///
@@ -198,7 +147,8 @@ impl ClientRegistry {
                 fast_follow_packs,
             },
             download_targets,
-        ) = Box::pin(self.get_compatible_listing(release, &device_name, package_name)).await?;
+            release,
+        ) = Box::pin(self.get_release_listing(release, &device_name, package_name)).await?;
         if !channel.is_available_in(&details) {
             return Err(ApiError::channel_unavailable(channel, package_name));
         }
@@ -271,6 +221,9 @@ fn all_asset_packs(fast_follow_packs: &[String], requested: &[String]) -> Vec<St
     );
     names
 }
+
+#[path = "release_listing.rs"]
+mod release_listing;
 
 pub type SharedClientRegistry = Arc<ClientRegistry>;
 

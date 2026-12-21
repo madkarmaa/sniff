@@ -14,7 +14,7 @@ impl Gpapi {
             .ok_or_else(invalid_response)
     }
 
-    fn extra_info(&self, key: &str) -> Result<&str, Box<dyn Error + Send + Sync>> {
+    pub(super) fn extra_info(&self, key: &str) -> Result<&str, Box<dyn Error + Send + Sync>> {
         self.device_properties
             .extra_info
             .get(key)
